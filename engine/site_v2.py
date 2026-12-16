@@ -869,8 +869,7 @@ OVQ_SHOPS = {
            ["Celebre Store", _AW % 118201, "https://celebrestore.com/search?q="],
            ["Acer Store", _AW % 15530, "https://store.acer.com/it-it/catalogsearch/result/?q="],
            ["Mondadori Store", _AW % 9423, "https://www.mondadoristore.it/search/?tpr=10&g="]],
-    "ch": [["Amazon.de", "https://www.amazon.de/s?tag=offertecrol06-21&k=", ""],
-           ["Amazon.it", "https://www.amazon.it/s?tag=offertecrolla-21&k=", ""],
+    "ch": [["Amazon.it", "https://www.amazon.it/s?tag=offertecrolla-21&k=", ""],
            ["MediaMarkt", "https://www.awin1.com/cread.php?awinmid=14040&awinaffid=3152592&clickref=cerca&ued=",
             "https://www.mediamarkt.ch/de/search.html?query="]],
 }

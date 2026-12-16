@@ -77,8 +77,11 @@ class KeepaSource:
 
     def fetch(self) -> List[Product]:
         if not self.key or self.key.startswith("$"):
-            log.info("%s: chiave Keepa non ancora inserita, salto", self.cfg["name"])
-            return []
+            # 16/12/2026: Keepa spento (disdetta di Giuseppe). Restano solo i prodotti messi a mano.
+            dom_id, site = DOMAINS[self.cfg.get("domain", "it")]
+            man = self._manuali(site, self.cfg.get("tag", ""))
+            log.info("%s: Keepa spento, solo %d prodotti messi a mano", self.cfg["name"], len(man))
+            return man
         c = self.cfg
         dom_id, site = DOMAINS[c.get("domain", "it")]
         tag = c.get("tag", "")
