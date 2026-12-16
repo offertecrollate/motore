@@ -519,8 +519,9 @@ def update_site(deals: List[Deal], country: str, site: dict, keep: int = 0, repl
         old = [it for it in old if it.get("source") in fonti_attive]
     if vietati:                      # prodotti che i negozi ci hanno chiesto di togliere (es. Freezi)
         old = [it for it in old if not any(v in str(it.get("name", "")).lower() for v in vietati)]
-    # 16/12/2026: regole Amazon, un prezzo Amazon resta sul sito al massimo 24 ore (poi va riletto o tolto)
-    limite = (datetime.now() - timedelta(hours=24)).isoformat(timespec="minutes")
+    # 16/12/2026: regole Amazon, un prezzo Amazon resta sul sito al massimo 24 ore (poi va riletto o tolto).
+    # 18 ore sul sito + al massimo 6 ore di cache Keepa = mai oltre 24 ore dalla lettura del prezzo.
+    limite = (datetime.now() - timedelta(hours=18)).isoformat(timespec="minutes")
     old = [it for it in old if not str(it.get("source", "")).startswith("amazon") or str(it.get("at", "")) >= limite]
     for it in old:
         if str(it.get("source", "")).startswith("amazon"):

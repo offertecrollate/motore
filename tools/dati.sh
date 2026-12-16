@@ -14,6 +14,7 @@ case "$1" in
     else
       git show origin/dati:prezzi.db.gz | gunzip > prezzi.db
     fi
+    git show origin/dati:keepa_prezzi.json > keepa_prezzi.json 2>/dev/null || true   # cache Keepa (max 6 ore)
     ls -la prezzi.db ;;
   salva)
     [ -f prezzi.db ] || exit 0
@@ -28,6 +29,7 @@ case "$1" in
     ls -la /tmp/dati
     cd /tmp/dati && git init -q -b dati
     git config user.name "Offerte Crollate"; git config user.email "offertecrollate@gmail.com"
+    [ -f "$OLDPWD/keepa_prezzi.json" ] && cp "$OLDPWD/keepa_prezzi.json" . && git add keepa_prezzi.json
     if [ "$f" = prezzi.db.gz.enc ]; then          # GitHub rifiuta i file oltre 100 MB: dividi in pezzi da 90 MB
       split -b 90m -d -a 3 $f $f. && rm $f && f="$f.*"
     fi
