@@ -15,7 +15,7 @@ import re
 import json
 import os
 import shutil
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import List
 
 from . import categories as cats
@@ -509,7 +509,7 @@ def update_site(deals: List[Deal], country: str, site: dict, keep: int = 0, repl
         "pct": d.discount_pct, "level": d.level, "shop": d.product.shop,
         "url": d.product.url, "image": d.product.image,
         "currency": d.product.currency, "at": now,
-        "history": d.extra.get("history", []),
+        "history": [] if str(d.product.source).startswith("amazon") else d.extra.get("history", []),
     } for d in deals]
     seen, items = set(), []          # la versione più recente sostituisce quella vecchia
     old = _load(data_path)
@@ -519,6 +519,12 @@ def update_site(deals: List[Deal], country: str, site: dict, keep: int = 0, repl
         old = [it for it in old if it.get("source") in fonti_attive]
     if vietati:                      # prodotti che i negozi ci hanno chiesto di togliere (es. Freezi)
         old = [it for it in old if not any(v in str(it.get("name", "")).lower() for v in vietati)]
+    # 16/12/2026: regole Amazon, un prezzo Amazon resta sul sito al massimo 24 ore (poi va riletto o tolto)
+    limite = (datetime.now() - timedelta(hours=24)).isoformat(timespec="minutes")
+    old = [it for it in old if not str(it.get("source", "")).startswith("amazon") or str(it.get("at", "")) >= limite]
+    for it in old:
+        if str(it.get("source", "")).startswith("amazon"):
+            it["history"] = []
     for it in new + old:
         if it["key"] not in seen:
             seen.add(it["key"])
@@ -608,9 +614,8 @@ def _chart(it: dict, lang: str) -> str:
 def is_amazon(it: dict) -> bool:
     """Amazon vieta storico/confronto prezzi sul sito: per i suoi prodotti niente grafico, prezzo barrato e %."""
     # con Keepa abbiamo la media vera a 90 giorni: allora sconto e prezzo di riferimento si mostrano
-    if str(it.get("source", "")).startswith("amazon"):
-        return not (it.get("ref") and it.get("price") and it["ref"] > it["price"])
-    return False
+    # 16/12/2026: Amazon.de ha rifiutato l'account per storico prezzi -> per Amazon mai grafico, storico, pagina offerta
+    return str(it.get("source", "")).startswith("amazon")
 
 
 def _stamp(iso: str, lang: str) -> str:

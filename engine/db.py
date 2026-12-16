@@ -60,6 +60,8 @@ class PriceDB:
         """Toglie i prezzi più vecchi di keep_days giorni (il file resta piccolo)."""
         start = (date.today() - timedelta(days=keep_days)).isoformat()
         self.conn.execute("DELETE FROM prices WHERE day<?", (start,))
+        # 16/12/2026: Amazon vieta di tenere i suoi prezzi più di 24 ore -> per Amazon solo il prezzo di oggi
+        self.conn.execute("DELETE FROM prices WHERE key LIKE 'amazon%' AND day<?", (date.today().isoformat(),))
         self.conn.commit()
 
     def history(self, key: str, before: date, days: int) -> List[float]:
