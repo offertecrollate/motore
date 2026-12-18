@@ -47,6 +47,17 @@ def _stella(nome: str) -> str:
     return f"⭐ {b.upper()} · " if b else ""
 
 
+def _ora_amazon(lang: str) -> str:
+    """18/12/2026 (Giuseppe): nei post Amazon data e ora del prezzo, come chiede Amazon."""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    n = datetime.now(ZoneInfo("Europe/Rome"))
+    d, h = n.strftime("%d/%m"), n.strftime("%H:%M")
+    return {"it": f"🕒 Prezzo del {d} alle {h}, può cambiare",
+            "de": f"🕒 Preis vom {d} um {h}, kann sich ändern",
+            "fr": f"🕒 Prix du {d} à {h}, peut changer"}.get(lang, f"🕒 Prezzo del {d} alle {h}, può cambiare")
+
+
 def fretta(deal: Deal, lang: str) -> str:
     """Riga di avviso per gli sconti sopra l'80% (non su Amazon, dove non c'è il confronto)."""
     if deal.product.source.startswith("amazon") or round(deal.discount_pct or 0) <= 80:
@@ -88,6 +99,8 @@ def post_text(deal: Deal, lang: str, tag: str = "") -> str:
     if fretta(deal, lang):
         righe.append(fretta(deal, lang))
     righe += [price, f"🏬 {t['su']} {p.shop}"]
+    if amz:
+        righe.append(_ora_amazon(lang))
     return "\n".join(righe) + f"\n\n👉 {p.url}"
 
 
@@ -111,6 +124,8 @@ def fb_text(deal: Deal, lang: str, tag: str = "") -> str:
     if fretta(deal, lang):
         lines.append(fretta(deal, lang))
     lines.append(f"💰 {money(p.price, p.currency)} {t['invece_di']} {money(deal.reference_price, p.currency)}")
+    if p.source.startswith("amazon"):
+        lines.append(_ora_amazon(lang))
     lines.append(f"🏬 {p.shop} · " + {"it": "link nel primo commento 👇", "de": "Link im ersten Kommentar 👇",
                                       "fr": "lien dans le premier commentaire 👇"}[lang])
     return "\n".join(lines)
