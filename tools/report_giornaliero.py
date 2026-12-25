@@ -5,7 +5,8 @@ import datetime as dt, os, requests
 
 PUB = 3152592
 tok = os.environ.get("AWIN_API_TOKEN", "").strip()
-oggi = dt.date.today()
+from zoneinfo import ZoneInfo
+oggi = dt.datetime.now(ZoneInfo("Europe/Rome")).date()   # 25/12/2026: data italiana, non UTC
 inizio_mese = oggi.replace(day=1)
 
 
