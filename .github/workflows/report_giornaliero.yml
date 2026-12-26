@@ -1,18 +1,15 @@
 name: Resoconto serale (clic e vendite)
-# 25/12/2026 (Giuseppe): il resoconto deve arrivare verso le 23:00, mai dopo mezzanotte.
-# GitHub ritarda i giri programmati anche di ore, quindi ne programmiamo diversi tra le 22:00 e le 23:45
-# di Roma: parte solo il primo che arriva dopo le 22:45 (e prima di mezzanotte), gli altri saltano.
+# 26/12/2026 (Giuseppe): il resoconto deve arrivare verso le 23:00, mai dopo mezzanotte.
+# GitHub fa partire i giri programmati con 3-6 ore di ritardo, quindi i giri sono programmati dal pomeriggio:
+# il primo che parte aspetta fino alle 23:00 di Roma e poi manda il resoconto; gli altri vedono che è già
+# partito e saltano. Un giro che parte dopo mezzanotte non manda niente.
 on:
   schedule:
-    - cron: "0 20 * * *"    # 21:00 Roma (inverno): spesso GitHub lo fa partire con ritardo
-    - cron: "30 20 * * *"
-    - cron: "0 21 * * *"
-    - cron: "20 21 * * *"
-    - cron: "45 21 * * *"   # 22:45
-    - cron: "0 22 * * *"    # 23:00
-    - cron: "15 22 * * *"
-    - cron: "30 22 * * *"
-    - cron: "45 22 * * *"   # 23:45, ultimo
+    - cron: "0 12 * * *"    # 13:00 Roma (inverno)
+    - cron: "0 14 * * *"    # 15:00
+    - cron: "0 16 * * *"    # 17:00
+    - cron: "0 18 * * *"    # 19:00
+    - cron: "0 20 * * *"    # 21:00
   workflow_dispatch:
     inputs:
       extra:
@@ -22,40 +19,44 @@ on:
 permissions:
   actions: read
   contents: read
+concurrency:
+  group: resoconto-serale
+  cancel-in-progress: false
 jobs:
-  controllo:
+  report:
     runs-on: ubuntu-latest
-    outputs:
-      vai: ${{ steps.c.outputs.vai }}
+    timeout-minutes: 360
     steps:
-      - id: c
+      - name: Aspetta le 23:00 di Roma
+        id: c
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then echo "vai=true" >> $GITHUB_OUTPUT; exit 0; fi
           ora=$(TZ=Europe/Rome date +%H%M); giorno=$(TZ=Europe/Rome date +%F)
           echo "Ora di Roma: $ora"
-          # solo tra le 22:45 e le 23:59 di Roma
-          if [ "$ora" -lt 2245 ]; then echo "Troppo presto, salto"; echo "vai=false" >> $GITHUB_OUTPUT; exit 0; fi
-          # già mandato stasera? (job "report" riuscito in un giro programmato di oggi, ora di Roma)
+          if [ "$ora" -lt 1200 ]; then echo "Dopo mezzanotte o mattina: salto"; echo "vai=false" >> $GITHUB_OUTPUT; exit 0; fi
+          # già mandato stasera da un altro giro?
           gia=0
-          for id in $(gh api "repos/${{ github.repository }}/actions/workflows/report_giornaliero.yml/runs?event=schedule&per_page=20" \
+          for id in $(gh api "repos/${{ github.repository }}/actions/workflows/report_giornaliero.yml/runs?per_page=20" \
                        -q '.workflow_runs[] | select(.id != ${{ github.run_id }}) | .id'); do
             gh api "repos/${{ github.repository }}/actions/runs/$id/jobs" \
-              -q '.jobs[] | select(.name=="report" and .conclusion=="success") | .completed_at' > /tmp/j || true
+              -q '.jobs[].steps[] | select(.name=="Manda il resoconto" and .conclusion=="success") | .completed_at' > /tmp/j || true
             while read -r t; do
-              [ -n "$t" ] && [ "$(TZ=Europe/Rome date -d "$t" +%F)" = "$giorno" ] && [ "$(TZ=Europe/Rome date -d "$t" +%H%M)" -ge 2245 ] && gia=1
+              [ -n "$t" ] && [ "$(TZ=Europe/Rome date -d "$t" +%F)" = "$giorno" ] && gia=1
             done < /tmp/j
           done
-          if [ "$gia" = 1 ]; then echo "Resoconto già mandato stasera, salto"; echo "vai=false" >> $GITHUB_OUTPUT; else echo "vai=true" >> $GITHUB_OUTPUT; fi
-  report:
-    needs: controllo
-    if: needs.controllo.outputs.vai == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: pip install requests
-      - env:
+          if [ "$gia" = 1 ]; then echo "Resoconto già mandato oggi: salto"; echo "vai=false" >> $GITHUB_OUTPUT; exit 0; fi
+          adesso=$(date +%s); alle23=$(TZ=Europe/Rome date -d "$giorno 23:00" +%s)
+          if [ "$adesso" -lt "$alle23" ]; then echo "Aspetto $(( (alle23-adesso)/60 )) minuti"; sleep $(( alle23-adesso )); fi
+          echo "vai=true" >> $GITHUB_OUTPUT
+      - if: steps.c.outputs.vai == 'true'
+        uses: actions/checkout@v4
+      - if: steps.c.outputs.vai == 'true'
+        run: pip install requests
+      - name: Manda il resoconto
+        if: steps.c.outputs.vai == 'true'
+        env:
           AWIN_API_TOKEN: ${{ secrets.AWIN_API_TOKEN }}
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           ALERT_CHAT_ID: ${{ secrets.ALERT_CHAT_ID }}
