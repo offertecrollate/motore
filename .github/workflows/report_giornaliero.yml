@@ -48,6 +48,7 @@ jobs:
           done
           if [ "$gia" = 1 ]; then echo "Resoconto già mandato oggi: salto"; echo "vai=false" >> $GITHUB_OUTPUT; exit 0; fi
           adesso=$(date +%s); alle23=$(TZ=Europe/Rome date -d "$giorno 23:00" +%s)
+          if [ $(( alle23-adesso )) -gt 19800 ]; then echo "Troppo presto (oltre 5 ore e mezza): ci pensa un giro successivo"; echo "vai=false" >> $GITHUB_OUTPUT; exit 0; fi
           if [ "$adesso" -lt "$alle23" ]; then echo "Aspetto $(( (alle23-adesso)/60 )) minuti"; sleep $(( alle23-adesso )); fi
           echo "vai=true" >> $GITHUB_OUTPUT
       - if: steps.c.outputs.vai == 'true'
