@@ -504,7 +504,8 @@ def update_site(deals: List[Deal], country: str, site: dict, keep: int = 0, repl
     now = datetime.now().isoformat(timespec="minutes")
     new = [{
         "key": d.product.key, "source": d.product.source,
-        "category": cats.ADULT[0] if d.extra.get("adult") else cats.categorize(d.product.name, d.product.category or ""),
+        "category": cats.ADULT[0] if d.extra.get("adult") else cats.categorize(d.product.name, d.product.category or "", d.product.shop or ""),
+        "cat_raw": (d.product.category or "")[:120],
         "name": d.product.name, "price": d.product.price, "ref": d.reference_price,
         "pct": d.discount_pct, "level": d.level, "shop": d.product.shop,
         "url": d.product.url, "image": d.product.image,

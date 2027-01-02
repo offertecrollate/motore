@@ -13,6 +13,7 @@ from datetime import date
 
 import yaml
 
+from .categories import is_adult_name
 from .db import PriceDB
 from .detector import find_deals
 from .publishers import build_publisher
@@ -162,7 +163,8 @@ def run_country(cfg: dict, country: str, dry_run: bool = False, today: date = No
     # negozi per adulti (es. Sedusia): categoria "Adulti 18+" sul sito, solo Telegram, mai Facebook
     adult = {s["name"] for s in c["sources"] if s.get("adult")}
     for d in deals + site_deals:
-        if d.product.source in adult:
+        # anche i negozi normali (es. MediaMarkt) vendono articoli per adulti: stessa regola (solo pagina 18+, mai Facebook)
+        if d.product.source in adult or is_adult_name(d.product.name):
             d.extra["adult"] = True
             d.extra["hook"] = ADULT_HOOK
     site_only = {s["name"] for s in c["sources"] if s.get("site_only")}

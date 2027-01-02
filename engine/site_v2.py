@@ -50,6 +50,8 @@ CAT_ICON = {
     "casa": '<path d="M3 11 12 3.5 21 11"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-6h4v6"/>',
     "sport": '<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/>',
     "bellezza": '<path d="M9 2.5h6v4H9z"/><path d="M8 6.5h8l1 15H7z"/><path d="M10 11h4"/>',
+    "foto": '<path d="M3 7.5h4l2-3h6l2 3h4V19H3z"/><circle cx="12" cy="13" r="3.6"/>',
+    "auto": '<path d="M3 16v-4l2.5-6h13L21 12v4z"/><path d="M3 12h18"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/>',
     "moda": '<path d="M8 7V5.5a4 4 0 0 1 8 0V7"/><path d="M4.5 7h15l-1 14h-13z"/>',
     "altro": '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
 }
@@ -167,7 +169,9 @@ def _chart(it: dict, lang: str) -> str:
     Y = lambda v: CT + (CH_ - CT - CB) * (1 - (v - ylo) / ((yhi - ylo) or 1))
     # punti a gradino
     pts = []
-    for i, (d, p) in enumerate(zip(days, (p for _, p in hist))):
+    # solo i giorni in cui il prezzo cambia: la linea a gradini è identica ma la pagina pesa molto meno
+    cambi = [(d, p) for i, (d, (_, p)) in enumerate(zip(days, hist)) if i == 0 or p != hist[i - 1][1]]
+    for i, (d, p) in enumerate(cambi):
         if i:
             pts.append((X(d), Y(pts[-1][2]), pts[-1][2]))
         pts.append((X(d), Y(p), p))
@@ -188,7 +192,7 @@ def _chart(it: dict, lang: str) -> str:
     dmin = next(d for d, (_, p) in zip(days, hist) if p == pmin)
     mark = (f'<circle cx="{X(dmin):.1f}" cy="{Y(pmin):.1f}" r="3.5" class="cmin"/>'
             f'<circle cx="{pts[-1][0]:.1f}" cy="{pts[-1][1]:.1f}" r="5" class="cnow"/>')
-    data = json.dumps([[round(x, 1), _short_date(days[min(i // 2, len(days) - 1)].isoformat()) if i < len(pts) - 1
+    data = json.dumps([[round(x, 1), _short_date(cambi[min((i + 1) // 2, len(cambi) - 1)][0].isoformat()) if i < len(pts) - 1
                         else _short_date(t1.isoformat()), money(p, cur)] for i, (x, _, p) in enumerate(pts)][::1],
                       ensure_ascii=False)
     leg = (f'<span><i class="l1"></i>{ct["avg90"] if keepa else ct["ref"]}'
@@ -598,6 +602,7 @@ JS = r"""
  function more(){if(busy||filtering())return;for(var i=0;i<NCH;i++){if(!loaded[i]){busy=true;load(i).then(function(){busy=false;apply(true);}).catch(function(){busy=false;});return;}}}
  if(LZ&&'IntersectionObserver' in window)new IntersectionObserver(function(en){if(en[0].isIntersecting)more();},{rootMargin:'1500px'}).observe(LZ);
  function apply(noLoad){
+  if(!grid)return;   // pagina Errori di prezzo: ordine fisso, niente filtri
   var q=st.q.trim().toLowerCase(), n=0, list=cards.slice();
   if(st.tab==='errors'||st.min) list.sort(function(a,b){return b.dataset.pct-a.dataset.pct;});
   else list.sort(function(a,b){return b.dataset.ts-a.dataset.ts;});
@@ -633,6 +638,41 @@ JS = r"""
 """
 
 
+_ASSETS = {}     # nome file -> contenuto: grafica e script stanno una volta sola in /assets, non copiati in ogni pagina
+
+
+def _asset(kind: str, text: str) -> str:
+    """Il nome contiene l'impronta del contenuto: quando la grafica cambia, i telefoni scaricano subito quella nuova."""
+    name = f"oc-{hashlib.sha1(text.encode()).hexdigest()[:10]}.{kind}"
+    _ASSETS[name] = text
+    return "/assets/" + name
+
+
+def _write_assets(out_dir: str) -> None:
+    d = os.path.join(out_dir, "assets")
+    os.makedirs(d, exist_ok=True)
+    for f in os.listdir(d):
+        if re.fullmatch(r"oc-[0-9a-f]{10}\.(css|js)", f) and f not in _ASSETS:
+            os.remove(os.path.join(d, f))
+    for name, text in _ASSETS.items():
+        with open(os.path.join(d, name), "w", encoding="utf-8") as f:
+            f.write(text)
+
+
+def unisci_doppioni(items: list) -> list:
+    """Stesso negozio, stesso nome e stessa foto = stesso articolo (taglie o varianti): sul sito una scheda sola,
+    quella col prezzo più basso. deals.json resta completo, così il motore continua a seguire tutte le varianti."""
+    best, order = {}, []
+    for it in items:
+        k = (it["shop"], re.sub(r"\s+", " ", it["name"]).strip().lower(), it.get("image") or it["key"])
+        if k not in best:
+            best[k] = it
+            order.append(k)
+        elif (it["price"], -it["pct"], it["key"]) < (best[k]["price"], -best[k]["pct"], best[k]["key"]):
+            best[k] = it
+    return [best[k] for k in order]
+
+
 FIRST = 200      # offerte scritte subito nella pagina (sito leggero, 23/11/2026)
 CHUNK = 250      # le altre a blocchi da 250, caricati mentre scorri o quando cerchi
 
@@ -665,7 +705,7 @@ def _money(v: float, cur: str) -> str:
     return money(v, cur)
 
 
-def _card(it: dict, lang: str, t: dict, page: str = None) -> str:
+def _card(it: dict, lang: str, t: dict, page: str = None, with_chart: bool = True) -> str:
     amz = is_amazon(it)
     cat = it.get("category") or cats.categorize(it["name"])
     href = html.escape(it["url"])
@@ -673,7 +713,7 @@ def _card(it: dict, lang: str, t: dict, page: str = None) -> str:
     pct = round(it["pct"])
     q = html.escape(f'{it["name"]} {it["shop"]}'.lower())
     err = pct >= ERR_PCT      # "Possibile errore" solo da -80% in su (scelta di Giuseppe)
-    chart = "" if amz else _chart(it, lang)
+    chart = "" if amz or not with_chart else _chart(it, lang)
     chart_box = (f'<details><summary>{_svg(I["chart"], 16, 2.2)}{t["chart"]}</summary>{chart}</details>') if chart else ""
     return (
         f'<article class="deal" data-key="{html.escape(it["key"])}" data-cat="{cat}" data-pct="{0 if amz else pct}" '
@@ -725,7 +765,26 @@ SEO = {
         "detected": "Offre relevée le", "more": "Autres offres dans", "all": "Toutes les offres {inx}",
         "note": "Le prix peut changer à tout moment : vérifie toujours le prix final sur le site de la boutique."},
 }
+ERR = {
+ "it": {"dir": "errori-di-prezzo", "nav": "Errori di prezzo", "h1": "Errori di prezzo {inx}", "title": "Errori di prezzo {inx} oggi – sconti da -{p}% | Offerte Crollate",
+        "desc": "I possibili errori di prezzo {inx} trovati da Offerte Crollate: sconti dall'{p}% in su, aggiornati più volte al giorno.",
+        "q": "Che cos'è un errore di prezzo?",
+        "a": "È un prezzo molto più basso del normale, spesso per uno sbaglio del negozio. Può durare pochi minuti e il negozio può correggerlo o annullare l'ordine: prima di contarci, aspetta la conferma di spedizione.",
+        "strong": "I ribassi più forti del momento"},
+ "de": {"dir": "preisfehler", "nav": "Preisfehler", "h1": "Preisfehler {inx}", "title": "Preisfehler {inx} heute – Rabatte ab -{p}% | Offerte Crollate",
+        "desc": "Mögliche Preisfehler {inx}, gefunden von Offerte Crollate: Rabatte ab {p}%, mehrmals täglich aktualisiert.",
+        "q": "Was ist ein Preisfehler?",
+        "a": "Ein Preis, der weit unter dem üblichen liegt, oft wegen eines Irrtums des Shops. Er kann nach wenigen Minuten verschwinden, und der Shop kann ihn korrigieren oder die Bestellung stornieren: Warte die Versandbestätigung ab.",
+        "strong": "Die stärksten Preisstürze im Moment"},
+ "fr": {"dir": "erreurs-de-prix", "nav": "Erreurs de prix", "h1": "Erreurs de prix {inx}", "title": "Erreurs de prix {inx} aujourd'hui – dès -{p}% | Offerte Crollate",
+        "desc": "Les possibles erreurs de prix {inx} repérées par Offerte Crollate : réductions dès {p} %, mises à jour plusieurs fois par jour.",
+        "q": "Qu'est-ce qu'une erreur de prix ?",
+        "a": "C'est un prix bien plus bas que d'habitude, souvent dû à une erreur de la boutique. Il peut disparaître en quelques minutes et la boutique peut le corriger ou annuler la commande : attends la confirmation d'expédition.",
+        "strong": "Les plus fortes baisses du moment"},
+}
+MAX_STRONG = 60      # quanti ribassi forti mostrare sotto gli errori di prezzo
 ERR_PCT = 80         # da questo sconto in su il sito segna "Possibile errore" ed è nel filtro Errori di prezzo
+ERR_PAGE = [False]   # c'è qualcosa da mostrare nella pagina errori di prezzo?
 MIN_CAT = 3          # una categoria ha la sua pagina solo con almeno 3 offerte (niente pagine quasi vuote)
 ADULT = cats.ADULT[0]
 HREFLANG = {"it": {"it": "it-IT"}, "ch": {"it": "it-CH", "de": "de-CH", "fr": "fr-CH"}}
@@ -757,6 +816,10 @@ def _cat_path(c: str, lang: str, langs: list) -> str:
 
 def _adult_path(lang: str, langs: list) -> str:
     return f'{_pfx(lang, langs)}/{SEO[lang]["adult_dir"]}/'
+
+
+def _err_path(lang: str, langs: list) -> str:
+    return f'{_pfx(lang, langs)}/{ERR[lang]["dir"]}/'
 
 
 def _off_path(it: dict, lang: str, langs: list) -> str:
@@ -797,7 +860,8 @@ def _crumbs(country: str, lang: str, trail: list) -> tuple:
 def _catnav(lang: str, langs: list, cat_list: list, t: dict) -> str:
     if not cat_list:
         return ""
-    li = "".join(f'<li><a href="{_cat_path(c, lang, langs)}">{cats.label(c, lang)}</a></li>' for c in cat_list)
+    li = f'<li><a href="{_err_path(lang, langs)}">⚡ {ERR[lang]["nav"]}</a></li>' if ERR_PAGE[0] else ""
+    li += "".join(f'<li><a href="{_cat_path(c, lang, langs)}">{cats.label(c, lang)}</a></li>' for c in cat_list)
     return f'<nav class="catnav" aria-label="{t["cats"]}"><h2>{t["cats"]}</h2><ul>{li}</ul></nav>'
 
 
@@ -951,8 +1015,8 @@ def _shell(country: str, lang: str, langs: list, t: dict, ui: dict, title: str, 
             f'<title>{html.escape(title)}</title>{_og(lang, title, path_of(lang).lstrip("/"), base, desc=desc, img=og_img, locale=loc, robots=robots)}'
             f'<link rel="preload" href="/assets/fonts/montserrat-var.woff2" as="font" type="font/woff2" crossorigin>'
             + _alternates(country, langs, path_of) + extra_head
-            + f'<link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png"><link rel="apple-touch-icon" href="/assets/apple-touch-icon.png"><style>{CSS}</style></head>'
-            f'<body>{body}<script>{JS if js else ""}{CATJS}{CHART_JS}</script></body></html>')
+            + f'<link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png"><link rel="apple-touch-icon" href="/assets/apple-touch-icon.png"><link rel="stylesheet" href="{_asset("css", CSS)}"></head>'
+            f'<body>{body}<script src="{_asset("js", (JS if js else "") + CATJS + CHART_JS)}"></script></body></html>')
 
 
 def render_country(items: list, country: str, ccfg: dict, out_dir: str) -> None:
@@ -961,8 +1025,11 @@ def render_country(items: list, country: str, ccfg: dict, out_dir: str) -> None:
     other = "ch" if country == "it" else "it"
     base = base_url(country)
     fname = lambda l: "index.html" if l == langs[0] else f"{l}.html"
-    for it in items:
-        it.setdefault("category", cats.categorize(it["name"]))
+    _ASSETS.clear()
+    for it in items:      # categoria ricalcolata a ogni giro: le regole nuove valgono anche per le offerte già salvate
+        if it.get("category") != cats.ADULT[0]:
+            it["category"] = cats.categorize(it["name"], it.get("cat_raw", ""), it.get("shop", ""))
+    items = unisci_doppioni(items)
     counts = {}
     for it in items:
         counts[it["category"]] = counts.get(it["category"], 0) + 1
@@ -976,6 +1043,11 @@ def render_country(items: list, country: str, ccfg: dict, out_dir: str) -> None:
     banner = f"banner_{country}"
     page_cats = [c for c in cats.ORDER if counts.get(c, 0) >= MIN_CAT]
     with_page = lambda it: not is_amazon(it)
+    # errori di prezzo: mai Amazon (le sue percentuali non si mostrano) e mai adulti
+    forti = sorted((i for i in items if not is_amazon(i)), key=lambda i: (-i["pct"], i["price"]))
+    errori = [i for i in forti if round(i["pct"]) >= ERR_PCT]
+    ribassi = [i for i in forti if round(i["pct"]) < ERR_PCT][:MAX_STRONG]
+    ERR_PAGE[0] = len(errori) + len(ribassi) >= MIN_CAT
     for lang in langs:
         t, ui = T[lang], UI[lang]
         flag_big = FLAG_SVG[country].replace('class="flagsvg', 'class="flag flagsvg')
@@ -1041,8 +1113,8 @@ def render_country(items: list, country: str, ccfg: dict, out_dir: str) -> None:
                 f'{_og(lang, title, "" if lang == langs[0] else f"{lang}.html", base, desc=t["sub_" + country], locale=HREFLANG[country][lang].replace("-", "_"))}'
                 f'<link rel="preload" href="/assets/fonts/montserrat-var.woff2" as="font" type="font/woff2" crossorigin>'
                 + _alternates(country, langs, lambda l: _home_path(l, langs)) + site_ld
-                + f'<link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png"><link rel="apple-touch-icon" href="/assets/apple-touch-icon.png"><style>{CSS}</style></head>'
-                f'<body>{body}<script>{JS}{CATJS}{CHART_JS}{TOPJS}</script></body></html>')
+                + f'<link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png"><link rel="apple-touch-icon" href="/assets/apple-touch-icon.png"><link rel="stylesheet" href="{_asset("css", CSS)}"></head>'
+                f'<body>{body}<script src="{_asset("js", JS + CATJS + CHART_JS + TOPJS)}"></script></body></html>')
         with open(os.path.join(out_dir, fname(lang)), "w", encoding="utf-8") as f:
             f.write(page)
     # 18/11/2026: pagina per le dirette TikTok (giro automatico delle offerte + voce + ricerca), non indicizzata
@@ -1053,11 +1125,13 @@ def render_country(items: list, country: str, ccfg: dict, out_dir: str) -> None:
     # così le offerte scadute spariscono e il loro indirizzo risponde 404)
     for lang in langs:
         root = os.path.join(out_dir, _pfx(lang, langs).strip("/")) if _pfx(lang, langs) else out_dir
-        for d in (SEO[lang]["cat_dir"], SEO[lang]["off_dir"]):
+        for d in (SEO[lang]["cat_dir"], SEO[lang]["off_dir"], ERR[lang]["dir"]):
             shutil.rmtree(os.path.join(root, d), ignore_errors=True)
     today = datetime.utcnow().strftime("%Y-%m-%d")
     day = lambda iso: (iso or today)[:10]
     urls = [(_home_path(l, langs), today) for l in langs]
+    if ERR_PAGE[0]:
+        urls += [(_err_path(l, langs), today) for l in langs]
     by_cat = {}
     for it in items:
         by_cat.setdefault(it["category"], []).append(it)
@@ -1070,6 +1144,20 @@ def render_country(items: list, country: str, ccfg: dict, out_dir: str) -> None:
         t, ui, sx = T[lang], UI[lang], SEO[lang]
         inx = t["in_" + country]
         home = (sx["home"], _home_path(lang, langs))
+        # errori di prezzo
+        if ERR_PAGE[0]:
+            e = ERR[lang]
+            cr, ld = _crumbs(country, lang, [home, (e["nav"], None)])
+            griglia = lambda l, gid="": (f'<div class="grid"{gid}>' + "".join(
+                _card(i, lang, t, _off_path(i, lang, langs), with_chart=False) for i in l) + "</div>")
+            main = (cr + f'<div class="pagehead"><h1>⚡ {html.escape(e["h1"].format(inx=inx))}</h1>'
+                    f'<p>{html.escape(e["desc"].format(inx=inx, p=ERR_PCT))}</p></div>'
+                    + (griglia(errori) if errori else "")
+                    + (f'<section><h2>{html.escape(e["strong"])}</h2>{griglia(ribassi)}</section>' if ribassi else "")
+                    + f'<section class="pagehead"><h2>{html.escape(e["q"])}</h2><p>{html.escape(e["a"])}</p></section>')
+            _write(out_dir, _err_path(lang, langs),
+                   _shell(country, lang, langs, t, ui, e["title"].format(inx=inx, p=ERR_PCT), e["desc"].format(inx=inx, p=ERR_PCT),
+                          lambda l: _err_path(l, langs), main, ld, cat_list=page_cats))
         # categorie
         for c in page_cats:
             lst = by_cat[c]
@@ -1108,7 +1196,7 @@ def render_country(items: list, country: str, ccfg: dict, out_dir: str) -> None:
             href = html.escape(it["url"])
             err = pct >= ERR_PCT
             chart = _chart(it, lang)
-            related = [i for i in by_cat.get(c, []) if i is not it][:8]
+            related = [i for i in by_cat.get(c, []) if i is not it][:4]
             main = (
                 cr + f'<article class="offer">'
                 + (f'<div class="oimg"><img src="{html.escape(it["image"])}" alt="{html.escape(name)}"></div>' if it.get("image") else '<div class="oimg"></div>')
@@ -1122,7 +1210,7 @@ def render_country(items: list, country: str, ccfg: dict, out_dir: str) -> None:
                 + (f'<details><summary>{_svg(I["chart"], 16, 2.2)}{t["chart"]}</summary>{chart}</details>' if chart else '')
                 + '</div></article>'
                 + (f'<section><h2>{sx["more"]} {html.escape(cl)}</h2><p class="count hidden" id="count"></p>'
-                   f'<div class="grid" id="grid">{"".join(_card(i, lang, t, _off_path(i, lang, langs) if with_page(i) else None) for i in related)}</div>'
+                   f'<div class="grid" id="grid">{"".join(_card(i, lang, t, _off_path(i, lang, langs) if with_page(i) else None, with_chart=False) for i in related)}</div>'
                    f'<div class="empty hidden" id="empty"><p id="emptytxt"></p></div></section>' if related else '')
             )
             _write(out_dir, _off_path(it, lang, langs),
@@ -1156,3 +1244,4 @@ def render_country(items: list, country: str, ccfg: dict, out_dir: str) -> None:
                       robots="noindex,nofollow,noimageindex,noarchive"))
     urls.append(("/privacy.html", today))
     _sitemap(out_dir, base, urls)
+    _write_assets(out_dir)
