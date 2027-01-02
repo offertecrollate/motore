@@ -24,43 +24,43 @@ from .texts import T, money
 
 # ---------------------------------------------------------------- testi
 UI = {
-    "it": {"title": "Offerte Crollate", "tagline": "Errori di prezzo e offerte, prezzi controllati in meno di un'ora",
+    "it": {"title": "Offerte Crollate", "tagline": "Errori di prezzo e offerte, prezzi controllati più volte al giorno",
            "choose": "Dove fai acquisti?", "enter": "Vedi le offerte", "top": "Torna su",
            "pitch": "Raccogliamo i migliori sconti e gli errori di prezzo dei negozi più affidabili.",
-           "pitch2": "Prezzi controllati in meno di un'ora, in Italia e in Svizzera: ti segnaliamo i ribassi più forti, prima che spariscano.",
-           "perk1": "Errori di prezzo veri", "perk2": "Italia e Svizzera", "perk3": "Prezzi controllati in meno di un'ora", "active1": "offerta attiva", "activeN": "offerte attive",
+           "pitch2": "Prezzi controllati più volte al giorno, in Italia e in Svizzera: ti segnaliamo i ribassi più forti, prima che spariscano.",
+           "perk1": "Errori di prezzo veri", "perk2": "Italia e Svizzera", "perk3": "Prezzi controllati più volte al giorno", "active1": "offerta attiva", "activeN": "offerte attive",
            "home": "Cambia paese", "search": "Cerca un prodotto", "allcat": "Tutte le categorie", "cats": "Categorie", "allcats": "tutte", "catsel": "Mostra tutte", "shops": "Negozi", "allshops": "tutti", "shopsel": "Mostra tutti",
            "alldisc": "Tutti gli sconti", "from": "da", "sort": "Ordina",
            "s_new": "Più recenti", "s_disc": "Sconto più alto", "s_low": "Prezzo più basso",
            "found1": "offerta", "foundN": "offerte",
            "amznote": "Le offerte Amazon non mostrano lo sconto e compaiono solo con «Tutti gli sconti».",
-           "soon_t": "Le prime offerte stanno arrivando", "soon_p": "Stiamo collegando i negozi. Da qui in poi i prezzi sono controllati in meno di un'ora e pubblichiamo solo i ribassi forti e gli errori di prezzo veri.", "soon_c": "Cosa troverai", "soon_tg": "Ricevile subito su Telegram", "soon_fb": "Seguici su Facebook", "follow": "Seguici", "group": "Community", "empty": "Nessuna offerta con questi filtri.", "reset": "Togli i filtri",
+           "soon_t": "Le prime offerte stanno arrivando", "soon_p": "Stiamo collegando i negozi. Da qui in poi i prezzi sono controllati più volte al giorno e pubblichiamo solo i ribassi forti e gli errori di prezzo veri.", "soon_c": "Cosa troverai", "soon_tg": "Ricevile subito su Telegram", "soon_fb": "Seguici su Facebook", "follow": "Seguici", "group": "Community", "empty": "Nessuna offerta con questi filtri.", "reset": "Togli i filtri",
            "go": "Vai all'offerta", "chart": "Andamento del prezzo", "avg": "prezzo abituale",
            "asof": "Prezzo del", "change": "può cambiare in qualsiasi momento", "usual": "di solito",
            "privacy": "Info e privacy", "aff_short": "Link affiliati: se acquisti riceviamo una commissione, senza costi per te.",
            "amz": "In qualità di Affiliato Amazon io ricevo un guadagno dagli acquisti idonei.",
            "sub_it": "Le offerte più forti in Italia.", "sub_ch": "Le offerte più forti per chi vive in Svizzera."},
-    "de": {"title": "Offerte Crollate", "tagline": "Preisfehler und Deals, Preise mindestens einmal pro Stunde geprüft",
+    "de": {"title": "Offerte Crollate", "tagline": "Preisfehler und Deals, Preise mehrmals täglich geprüft",
            "choose": "Wo kaufst du ein?", "active1": "aktives Angebot", "activeN": "aktive Angebote",
            "home": "Land wechseln", "top": "Nach oben", "search": "Produkt suchen", "allcat": "Alle Kategorien", "cats": "Kategorien", "allcats": "alle", "catsel": "Alle anzeigen", "shops": "Shops", "allshops": "alle", "shopsel": "Alle anzeigen",
            "alldisc": "Alle Rabatte", "from": "ab", "sort": "Sortieren",
            "s_new": "Neueste", "s_disc": "Höchster Rabatt", "s_low": "Tiefster Preis",
            "found1": "Angebot", "foundN": "Angebote",
            "amznote": "Amazon-Angebote zeigen keinen Rabatt und erscheinen nur bei «Alle Rabatte».",
-           "soon_t": "Die ersten Angebote sind unterwegs", "soon_p": "Wir verbinden gerade die Shops. Ab jetzt prüfen wir die Preise mindestens einmal pro Stunde und zeigen nur starke Preissenkungen und echte Preisfehler.", "soon_c": "Das findest du hier", "soon_tg": "Jetzt auf Telegram folgen", "soon_fb": "Folge uns auf Facebook", "follow": "Folge uns", "group": "Community", "empty": "Keine Angebote mit diesen Filtern.", "reset": "Filter entfernen",
+           "soon_t": "Die ersten Angebote sind unterwegs", "soon_p": "Wir verbinden gerade die Shops. Ab jetzt prüfen wir die Preise mehrmals täglich und zeigen nur starke Preissenkungen und echte Preisfehler.", "soon_c": "Das findest du hier", "soon_tg": "Jetzt auf Telegram folgen", "soon_fb": "Folge uns auf Facebook", "follow": "Folge uns", "group": "Community", "empty": "Keine Angebote mit diesen Filtern.", "reset": "Filter entfernen",
            "go": "Zum Angebot", "chart": "Preisverlauf", "avg": "üblicher Preis",
            "asof": "Preis vom", "change": "kann sich jederzeit ändern", "usual": "üblich",
            "privacy": "Info und Datenschutz", "aff_short": "Affiliate-Links: Bei einem Kauf erhalten wir eine Provision, ohne Mehrkosten für dich.",
            "amz": "Als Amazon-Partner verdiene ich an qualifizierten Verkäufen.",
            "sub_it": "Die stärksten Angebote in Italien.", "sub_ch": "Die stärksten Angebote für die Schweiz."},
-    "fr": {"title": "Offerte Crollate", "tagline": "Erreurs de prix et bons plans, prix vérifiés au moins une fois par heure",
+    "fr": {"title": "Offerte Crollate", "tagline": "Erreurs de prix et bons plans, prix vérifiés plusieurs fois par jour",
            "choose": "Où fais-tu tes achats ?", "active1": "offre active", "activeN": "offres actives",
            "home": "Changer de pays", "top": "Haut de page", "search": "Chercher un produit", "allcat": "Toutes les catégories", "cats": "Catégories", "allcats": "toutes", "catsel": "Tout afficher", "shops": "Boutiques", "allshops": "toutes", "shopsel": "Tout afficher",
            "alldisc": "Toutes les réductions", "from": "dès", "sort": "Trier",
            "s_new": "Plus récentes", "s_disc": "Plus forte réduction", "s_low": "Prix le plus bas",
            "found1": "offre", "foundN": "offres",
            "amznote": "Les offres Amazon n'affichent pas de réduction et n'apparaissent qu'avec «Toutes les réductions».",
-           "soon_t": "Les premières offres arrivent", "soon_p": "Nous connectons les boutiques. Désormais, nous vérifions les prix au moins une fois par heure et ne publions que les fortes baisses et les vraies erreurs de prix.", "soon_c": "Ce que tu trouveras", "soon_tg": "Suivre sur Telegram", "soon_fb": "Suis-nous sur Facebook", "follow": "Suis-nous", "group": "Communauté", "empty": "Aucune offre avec ces filtres.", "reset": "Retirer les filtres",
+           "soon_t": "Les premières offres arrivent", "soon_p": "Nous connectons les boutiques. Désormais, nous vérifions les prix plusieurs fois par jour et ne publions que les fortes baisses et les vraies erreurs de prix.", "soon_c": "Ce que tu trouveras", "soon_tg": "Suivre sur Telegram", "soon_fb": "Suis-nous sur Facebook", "follow": "Suis-nous", "group": "Communauté", "empty": "Aucune offre avec ces filtres.", "reset": "Retirer les filtres",
            "go": "Voir l'offre", "chart": "Évolution du prix", "avg": "prix habituel",
            "asof": "Prix du", "change": "peut changer à tout moment", "usual": "d'habitude",
            "privacy": "Infos et confidentialité", "aff_short": "Liens affiliés : en cas d'achat nous touchons une commission, sans frais pour toi.",
@@ -411,9 +411,9 @@ SWIPE_JS = r"""
 BACK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>'
 
 
-OG_DESC = {"it": "Errori di prezzo e offerte forti in Italia e Svizzera, prezzi controllati in meno di un'ora.",
-           "de": "Preisfehler und starke Angebote in der Schweiz und Italien, Preise mindestens einmal pro Stunde geprüft.",
-           "fr": "Erreurs de prix et grosses offres en Suisse et en Italie, prix vérifiés au moins une fois par heure."}
+OG_DESC = {"it": "Errori di prezzo e offerte forti in Italia e Svizzera, prezzi controllati più volte al giorno.",
+           "de": "Preisfehler und starke Angebote in der Schweiz und Italien, Preise mehrmals täglich geprüft.",
+           "fr": "Erreurs de prix et grosses offres en Suisse et en Italie, prix vérifiés plusieurs fois par jour."}
 SITE_URL = "https://offertecrollate.ch"
 DOMAINS = {"it": "offertecrollate.it", "ch": "offertecrollate.ch"}
 
